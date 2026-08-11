@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>The Banksia Tree Café — Bean Catch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#F6EFE4;
+    --espresso:#2E1B12;
+    --roast:#6F4E37;
+    --crema:#E8C39E;
+    --cherry:#C1440E;
+    --gold:#D4A24E;
+    --card:#FBF6EC;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0;
+    height:100%;
+    background:var(--espresso);
+    background-image:
+      radial-gradient(circle at 20% 10%, rgba(212,162,78,0.10), transparent 40%),
+      radial-gradient(circle at 80% 90%, rgba(193,68,14,0.10), transparent 45%);
+    color:var(--cream);
+    font-family:'Space Mono', monospace;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    overflow:hidden;
+  }
+  .wrap{
+    width:min(520px, 96vw);
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    padding:14px;
+  }
+  .board{
+    background:linear-gradient(180deg, #241209, #2E1B12);
+    border:2px solid var(--roast);
+    border-radius:14px;
+    padding:14px 16px 10px;
+    box-shadow:0 10px 30px rgba(0,0,0,0.45), inset 0 0 0 1px rgba(212,162,78,0.15);
+  }
+  .board h1{
+    font-family:'Fraunces', serif;
+    font-weight:700;
+    font-style:italic;
+    font-size:clamp(22px, 5.5vw, 30px);
+    margin:0 0 2px;
+    color:var(--gold);
+    letter-spacing:0.3px;
+  }
+  .roast-label{
+    font-size:12px;
+    letter-spacing:2px;
+    text-transform:uppercase;
+    color:var(--crema);
+    opacity:0.85;
+    margin-bottom:10px;
+  }
+  .hud{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    gap:12px;
+    flex-wrap:wrap;
+  }
+  .stat{
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+  }
+  .stat .label{
+    font-size:10px;
+    letter-spacing:1.5px;
+    text-transform:uppercase;
+    color:var(--crema);
+    opacity:0.7;
+  }
+  .stat .value{
+    font-family:'Fraunces', serif;
+    font-weight:700;
+    font-size:20px;
+    color:var(--cream);
+  }
+  .beans-row{ display:flex; gap:3px; }
+  .bean-dot{
+    width:9px; height:12px;
+    border-radius:60% 60% 60% 60% / 55% 55% 45% 45%;
+    background:linear-gradient(180deg, #8A5A34, #4A2F1B);
+    opacity:0.25;
+    position:relative;
+  }
+  .bean-dot.filled{ opacity:1; box-shadow:0 0 6px rgba(212,162,78,0.5); }
+  .drops-row{ display:flex; gap:5px; }
+  .drop-dot{
+    width:11px; height:11px;
+    border-radius:50%;
+    background:var(--cherry);
+    opacity:0.18;
+  }
+  .drop-dot.used{ opacity:1; box-shadow:0 0 6px rgba(193,68,14,0.6); }
+  .progress-outer{
+    height:6px;
+    background:rgba(255,255,255,0.08);
+    border-radius:4px;
+    overflow:hidden;
+    margin-top:8px;
+  }
+  .progress-inner{
+    height:100%;
+    width:0%;
+    background:linear-gradient(90deg, var(--gold), var(--cherry));
+    transition:width 0.25s ease;
+  }
+  .stage{
+    position:relative;
+    border-radius:14px;
+    overflow:hidden;
+    border:2px solid var(--roast);
+    box-shadow:inset 0 0 0 1px rgba(212,162,78,0.12);
+  }
+  canvas{
+    display:block;
+    width:100%;
+    height:auto;
+    background:linear-gradient(180deg, #F6EFE4 0%, #EFE3CE 70%, #E4D3B4 100%);
+    touch-action:none;
+  }
+  .hint{
+    text-align:center;
+    font-size:11px;
+    color:var(--crema);
+    opacity:0.75;
+    letter-spacing:0.5px;
+  }
+  .hint kbd{
+    background:rgba(255,255,255,0.08);
+    border:1px solid rgba(255,255,255,0.2);
+    border-radius:4px;
+    padding:1px 5px;
+    font-family:inherit;
+  }
+  .overlay{
+    position:absolute;
+    inset:0;
+    background:rgba(20,10,5,0.82);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    padding:20px;
+  }
+  .overlay.hidden{ display:none; }
+  .card{
+    background:var(--card);
+    color:var(--espresso);
+    border-radius:12px;
+    padding:26px 24px;
+    max-width:340px;
+    box-shadow:0 14px 40px rgba(0,0,0,0.5);
+  }
+  .card h2{
+    font-family:'Fraunces', serif;
+    font-style:italic;
+    font-size:26px;
+    margin:0 0 8px;
+    color:var(--cherry);
+  }
+  .card p{
+    font-size:13px;
+    line-height:1.6;
+    margin:0 0 18px;
+    color:#4a372a;
+  }
+  .card .big-num{
+    font-family:'Fraunces', serif;
+    font-weight:700;
+    font-size:44px;
+    color:var(--roast);
+    line-height:1;
+    margin-bottom:6px;
+  }
+  button{
+    font-family:'Space Mono', monospace;
+    font-weight:700;
+    font-size:13px;
+    letter-spacing:1px;
+    text-transform:uppercase;
+    background:var(--cherry);
+    color:var(--cream);
+    border:none;
+    border-radius:8px;
+    padding:12px 22px;
+    cursor:pointer;
+    transition:transform 0.12s ease, background 0.12s ease;
+  }
+  button:hover{ background:#a53a0c; }
+  button:active{ transform:scale(0.96); }
+  button:focus-visible{ outline:3px solid var(--gold); outline-offset:2px; }
+  @media (prefers-reduced-motion: reduce){
+    .progress-inner{ transition:none; }
+    button{ transition:none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="board">
+    <h1>The Banksia Tree Café</h1>
+    <div class="roast-label" id="roastLabel">Instant Coffee · Level 1 / 10</div>
+    <div class="hud">
+      <div class="stat">
+        <div class="label">Caught</div>
+        <div class="value" id="caughtVal">0 / 21</div>
+        <div class="beans-row" id="beansRow"></div>
+      </div>
+      <div class="stat">
+        <div class="label">Dropped</div>
+        <div class="value" id="dropVal">0 / 5</div>
+        <div class="drops-row" id="dropsRow"></div>
+      </div>
+    </div>
+    <div class="progress-outer"><div class="progress-inner" id="levelProgress"></div></div>
+  </div>
+
+  <div class="stage">
+    <canvas id="game" width="500" height="620"></canvas>
+    <div class="overlay" id="overlay">
+      <div class="card" id="overlayCard">
+        <h2>The Banksia Tree Café</h2>
+        <p>Move your cup to catch falling coffee beans. Reach 21 catches to roast up a level. Miss 5 beans and it's a new cup — 10 levels, from Instant Coffee to Dark Roast. Good luck with the last one.</p>
+        <button id="startBtn">Start Brewing</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="hint">Move with <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> — or drag on mobile</div>
+</div>
+
+<script>
+(function(){
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  const overlay = document.getElementById('overlay');
+  const overlayCard = document.getElementById('overlayCard');
+  const startBtn = document.getElementById('startBtn');
+  const roastLabel = document.getElementById('roastLabel');
+  const caughtVal = document.getElementById('caughtVal');
+  const dropVal = document.getElementById('dropVal');
+  const beansRow = document.getElementById('beansRow');
+  const dropsRow = document.getElementById('dropsRow');
+  const levelProgress = document.getElementById('levelProgress');
+
+  const CATCH_TARGET = 21;
+  const MAX_DROPS = 5;
+  const MAX_LEVEL = 10;
+
+  const LEVEL_NAMES = [
+    "Instant Coffee",
+    "Light Roast",
+    "Medium Roast",
+    "Batch Brew",
+    "Espresso",
+    "Latte",
+    "Cappuccino",
+    "Dark Roast",
+    "Nitro",
+    "Dark Roast — WINNER!"
+  ];
+
+  const LEVEL_STATS = [
+    { speed: 3.0,  spawnMs: 950, wave: 1 },
+    { speed: 4.0,  spawnMs: 820, wave: 1 },
+    { speed: 5.2,  spawnMs: 700, wave: 2 },
+    { speed: 6.5,  spawnMs: 600, wave: 2 },
+    { speed: 8.0,  spawnMs: 500, wave: 3 },
+    { speed: 9.5,  spawnMs: 430, wave: 3 },
+    { speed: 11.0, spawnMs: 360, wave: 4 },
+    { speed: 13.0, spawnMs: 300, wave: 4 },
+    { speed: 15.5, spawnMs: 250, wave: 5 },
+    { speed: 19.0, spawnMs: 190, wave: 6 }
+  ];
+
+  let state = 'idle'; // idle | playing | levelup | gameover | win
+  let level = 1;
+  let caught = 0;
+  let drops = 0;
+  let beans = [];
+  let lastSpawn = 0;
+  let lastTime = 0;
+  let steamPhase = 0;
+  let flashMsg = null, flashTimer = 0;
+
+  const cup = { x: W/2, y: H - 70, w: 78, h: 58, vx: 0 };
+  const keys = { left:false, right:false };
+  let pointerActive = false, pointerX = W/2;
+
+  function roastName(lv){
+    return LEVEL_NAMES[Math.max(0, Math.min(lv, MAX_LEVEL) - 1)];
+  }
+
+  function levelParams(lv){
+    return LEVEL_STATS[Math.max(0, Math.min(lv, MAX_LEVEL) - 1)];
+  }
+
+  function buildDots(){
+    beansRow.innerHTML = '';
+    for(let i=0;i<CATCH_TARGET;i++){
+      const d = document.createElement('div');
+      d.className = 'bean-dot';
+      beansRow.appendChild(d);
+    }
+    dropsRow.innerHTML = '';
+    for(let i=0;i<MAX_DROPS;i++){
+      const d = document.createElement('div');
+      d.className = 'drop-dot';
+      dropsRow.appendChild(d);
+    }
+  }
+  buildDots();
+
+  function updateHud(){
+    roastLabel.textContent = roastName(level) + " · Level " + level + " / " + MAX_LEVEL;
+    caughtVal.textContent = caught + " / " + CATCH_TARGET;
+    dropVal.textContent = drops + " / " + MAX_DROPS;
+    levelProgress.style.width = (caught / CATCH_TARGET * 100) + "%";
+    const bd = beansRow.children;
+    for(let i=0;i<bd.length;i++) bd[i].classList.toggle('filled', i < caught);
+    const dd = dropsRow.children;
+    for(let i=0;i<dd.length;i++) dd[i].classList.toggle('used', i < drops);
+  }
+
+  function resetCup(){
+    caught = 0;
+    drops = 0;
+    beans = [];
+    cup.x = W/2;
+    updateHud();
+  }
+
+  function newGame(){
+    level = 1;
+    resetCup();
+    state = 'playing';
+    overlay.classList.add('hidden');
+    lastSpawn = 0;
+    lastTime = performance.now();
+    requestAnimationFrame(loop);
+  }
+
+  function showOverlay(html, btnLabel, onClick){
+    overlayCard.innerHTML = html + '<button id="dynBtn">' + btnLabel + '</button>';
+    overlay.classList.remove('hidden');
+    document.getElementById('dynBtn').addEventListener('click', onClick);
+  }
+
+  function gameOver(){
+    state = 'gameover';
+    showOverlay(
+      '<h2>Cup Spilled</h2><div class="big-num">' + level + '</div><p>You dropped 5 beans. You made it to level ' + level + ' of ' + MAX_LEVEL + ' — ' + roastName(level) + '. New cup, fresh start.</p>',
+      'New Cup',
+      newGame
+    );
+  }
+
+  function winGame(){
+    state = 'win';
+    showOverlay(
+      '<h2>Fully Roasted</h2><div class="big-num">10</div><p>You out-caught Dark Roast — the hardest cup at The Banksia Tree Café. Brew again?</p>',
+      'Brew Again',
+      newGame
+    );
+  }
+
+  function levelUp(){
+    caught = 0;
+    beans = [];
+    level++;
+    if(level > MAX_LEVEL){
+      winGame();
+      return;
+    }
+    flashMsg = "Level " + level + " — " + roastName(level);
+    flashTimer = 1400;
+    updateHud();
+  }
+
+  function spawnBeans(){
+    const { wave } = levelParams(level);
+    for(let i=0;i<wave;i++){
+      const margin = 30;
+      beans.push({
+        x: margin + Math.random() * (W - margin*2),
+        y: -10 - Math.random()*40,
+        r: 8 + Math.random()*2,
+        speed: levelParams(level).speed * (0.85 + Math.random()*0.3)
+      });
+    }
+  }
+
+  function drawCup(){
+    const { x, y, w, h } = cup;
+    ctx.save();
+    ctx.translate(x, y);
+    // saucer
+    ctx.beginPath();
+    ctx.ellipse(0, h/2 + 6, w/2 + 14, 8, 0, 0, Math.PI*2);
+    ctx.fillStyle = '#D8C6A8';
+    ctx.fill();
+    ctx.strokeStyle = '#8A6B45';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    // cup body
+    ctx.beginPath();
+    ctx.moveTo(-w/2, -h/2);
+    ctx.lineTo(w/2, -h/2);
+    ctx.lineTo(w/2 - 8, h/2);
+    ctx.lineTo(-w/2 + 8, h/2);
+    ctx.closePath();
+    const grad = ctx.createLinearGradient(0, -h/2, 0, h/2);
+    grad.addColorStop(0, '#FBF6EC');
+    grad.addColorStop(1, '#E8D8BE');
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.strokeStyle = '#8A6B45';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // rim
+    ctx.beginPath();
+    ctx.ellipse(0, -h/2, w/2, 6, 0, 0, Math.PI*2);
+    ctx.fillStyle = '#4A2F1B';
+    ctx.fill();
+    // handle
+    ctx.beginPath();
+    ctx.ellipse(w/2 + 12, -2, 14, 18, 0, -0.6, 2.4);
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#E8D8BE';
+    ctx.stroke();
+    ctx.restore();
+
+    // steam
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(!reduceMotion){
+      const intensity = Math.min(0.3 + level/MAX_LEVEL * 0.9, 1.1);
+      ctx.save();
+      ctx.globalAlpha = 0.35 * intensity;
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 3;
+      for(let i=-1;i<=1;i+=2){
+        ctx.beginPath();
+        const baseX = x + i*14;
+        const baseY = y - h/2 - 4;
+        ctx.moveTo(baseX, baseY);
+        for(let t=0;t<=1;t+=0.1){
+          const yy = baseY - t*40*intensity;
+          const xx = baseX + Math.sin(steamPhase + t*6 + i)*6*intensity;
+          ctx.lineTo(xx, yy);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawBean(b){
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.rotate(0.5);
+    ctx.beginPath();
+    ctx.ellipse(0,0,b.r,b.r*0.72,0,0,Math.PI*2);
+    const g = ctx.createLinearGradient(-b.r,0,b.r,0);
+    g.addColorStop(0,'#3F2716');
+    g.addColorStop(0.5,'#6E4527');
+    g.addColorStop(1,'#3F2716');
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(0,-b.r*0.65);
+    ctx.quadraticCurveTo(b.r*0.15,0,0,b.r*0.65);
+    ctx.strokeStyle = '#241209';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function update(dt, now){
+    // movement
+    const accel = 0.9, friction = 0.85, maxV = 8;
+    if(pointerActive){
+      cup.x += (pointerX - cup.x) * 0.28;
+    } else {
+      if(keys.left) cup.vx -= accel;
+      if(keys.right) cup.vx += accel;
+      cup.vx *= friction;
+      cup.vx = Math.max(-maxV, Math.min(maxV, cup.vx));
+      cup.x += cup.vx;
+    }
+    cup.x = Math.max(cup.w/2, Math.min(W - cup.w/2, cup.x));
+
+    steamPhase += dt * 0.003;
+
+    if(state !== 'playing') return;
+
+    const { spawnMs } = levelParams(level);
+    if(now - lastSpawn > spawnMs){
+      spawnBeans();
+      lastSpawn = now;
+    }
+
+    for(let i = beans.length - 1; i >= 0; i--){
+      const b = beans[i];
+      b.y += b.speed;
+      const cupTop = cup.y - cup.h/2;
+      if(b.y >= cupTop - 4 && b.y <= cup.y + cup.h/2 &&
+         b.x > cup.x - cup.w/2 + 6 && b.x < cup.x + cup.w/2 - 6){
+        beans.splice(i,1);
+        caught++;
+        updateHud();
+        if(caught >= CATCH_TARGET){
+          levelUp();
+        }
+        continue;
+      }
+      if(b.y - b.r > H){
+        beans.splice(i,1);
+        drops++;
+        updateHud();
+        if(drops >= MAX_DROPS){
+          state = 'gameover';
+          gameOver();
+        }
+      }
+    }
+
+    if(flashTimer > 0) flashTimer -= dt;
+  }
+
+  function render(){
+    ctx.clearRect(0,0,W,H);
+    // floor line
+    ctx.save();
+    ctx.strokeStyle = 'rgba(74,47,27,0.15)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, H-24);
+    ctx.lineTo(W, H-24);
+    ctx.stroke();
+    ctx.restore();
+
+    for(const b of beans) drawBean(b);
+    drawCup();
+
+    if(flashMsg && flashTimer > 0){
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, flashTimer/400);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#C1440E';
+      ctx.font = "bold 28px 'Fraunces', serif";
+      ctx.fillText(flashMsg, W/2, H/2);
+      ctx.restore();
+    }
+  }
+
+  function loop(now){
+    const dt = now - (lastTime || now);
+    lastTime = now;
+    update(dt, now);
+    render();
+    if(state === 'playing' || state === 'levelup'){
+      requestAnimationFrame(loop);
+    } else if(state === 'gameover' || state === 'win'){
+      render();
+    }
+  }
+
+  // controls
+  window.addEventListener('keydown', (e) => {
+    if(e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
+    if(e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
+  });
+  window.addEventListener('keyup', (e) => {
+    if(e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+    if(e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+  });
+
+  function getCanvasX(clientX){
+    const rect = canvas.getBoundingClientRect();
+    return (clientX - rect.left) * (W / rect.width);
+  }
+  canvas.addEventListener('pointerdown', (e) => {
+    pointerActive = true;
+    pointerX = getCanvasX(e.clientX);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if(pointerActive) pointerX = getCanvasX(e.clientX);
+  });
+  window.addEventListener('pointerup', () => { pointerActive = false; });
+  window.addEventListener('pointercancel', () => { pointerActive = false; });
+
+  startBtn.addEventListener('click', newGame);
+
+  updateHud();
+  render();
+})();
+</script>
+</body>
+</html>
